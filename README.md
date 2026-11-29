@@ -47,12 +47,15 @@ $ npx eslint server.js
 
 ## Rules
 
-| Rule                                                                           | What it catches                                                            | recommended | strict | 💡  |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ----------- | ------ | --- |
-| [require-raw-body](docs/rules/require-raw-body.md)                             | `express.json()` / `req.json()` / `JSON.stringify` before `constructEvent` | error       | error  | ✅  |
-| [require-signature-verification](docs/rules/require-signature-verification.md) | webhook route or Next.js `POST` with no signature check                    | error       | error  |     |
-| [require-idempotency](docs/rules/require-idempotency.md)                       | DB/queue/email/payment write in the handler with no `event.id` dedupe      | warn        | error  |     |
-| [bullmq-require-job-id](docs/rules/bullmq-require-job-id.md)                   | `queue.add()` in a webhook handler without `jobId`                         | warn        | error  | ✅  |
+| Rule                                                                           | What it catches                                                            | recommended | strict | 🔧  | 💡  |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ----------- | ------ | --- | --- |
+| [require-raw-body](docs/rules/require-raw-body.md)                             | `express.json()` / `req.json()` / `JSON.stringify` before `constructEvent` | error       | error  |     | ✅  |
+| [require-signature-verification](docs/rules/require-signature-verification.md) | webhook route or Next.js `POST` with no signature check                    | error       | error  |     |     |
+| [timing-safe-signature-compare](docs/rules/timing-safe-signature-compare.md)   | HMAC signature compared with `===` instead of `timingSafeEqual`            | error       | error  | ✅  |     |
+| [require-idempotency](docs/rules/require-idempotency.md)                       | DB/queue/email/payment write in the handler with no `event.id` dedupe      | warn        | error  |     |     |
+| [bullmq-require-job-id](docs/rules/bullmq-require-job-id.md)                   | `queue.add()` in a webhook handler without `jobId`                         | warn        | error  |     | ✅  |
+
+🔧 `eslint --fix` applies it. 💡 your editor offers it.
 
 The rules are tuned for **low false positives**. When in doubt (custom middleware, the event passed to a
 helper, options passed as a variable) they stay quiet. Each rule doc lists exactly what triggers it.
@@ -77,6 +80,21 @@ export default [...tseslint.configs.recommended, webhookSafety.configs.recommend
 ```json
 { "extends": ["plugin:webhook-safety/legacy-recommended"] }
 ```
+
+## Compared with eslint-plugin-security
+
+[eslint-plugin-security](https://www.npmjs.com/package/eslint-plugin-security) 4.2.1 has `detect-possible-timing-attacks`. It
+warns when an `if` compares a variable whose whole name is `password`, `secret`, `token`, `hash` or a few others. The two
+plugins can run side by side.
+
+|                                                         | eslint-plugin-security 4.2.1 | **eslint-plugin-webhook-safety** |
+| ------------------------------------------------------- | ---------------------------- | -------------------------------- |
+| Finds the comparison by                                 | variable name                | the value comes from `digest()`  |
+| `const expected = hmac.digest('hex'); expected === sig` | no (name is not on its list) | yes                              |
+| Comparison outside an `if` (`return a === b`)           | no                           | yes                              |
+| `eslint --fix` to `timingSafeEqual`                     | no                           | yes, with a length check         |
+| Raw body, signature check and dedupe rules              | no                           | yes                              |
+| General Node security rules                             | yes                          | no, use theirs                   |
 
 ## Requirements
 

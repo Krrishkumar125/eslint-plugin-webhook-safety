@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import express from 'express';
 
 const app = express();
@@ -10,5 +11,11 @@ app.post('/webhooks/stripe', async (req, res) => {
 });
 
 app.post('/webhooks/github', (req, res) => {
+  res.sendStatus(200);
+});
+
+app.post('/webhooks/shopify', (req, res) => {
+  const digest = createHmac('sha256', secret).update(req.body).digest('base64');
+  if (digest !== req.get('x-shopify-hmac-sha256')) return res.sendStatus(401);
   res.sendStatus(200);
 });

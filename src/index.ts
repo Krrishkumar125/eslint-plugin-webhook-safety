@@ -3,12 +3,14 @@ import bullmqRequireJobId from './rules/bullmq-require-job-id.js';
 import requireIdempotency from './rules/require-idempotency.js';
 import requireRawBody from './rules/require-raw-body.js';
 import requireSignatureVerification from './rules/require-signature-verification.js';
+import timingSafeSignatureCompare from './rules/timing-safe-signature-compare.js';
 
 const rules: Record<string, Rule.RuleModule> = {
   'require-raw-body': requireRawBody,
   'require-signature-verification': requireSignatureVerification,
   'require-idempotency': requireIdempotency,
   'bullmq-require-job-id': bullmqRequireJobId,
+  'timing-safe-signature-compare': timingSafeSignatureCompare,
 };
 
 const recommendedRules: Linter.RulesRecord = {
@@ -16,13 +18,14 @@ const recommendedRules: Linter.RulesRecord = {
   'webhook-safety/require-signature-verification': 'error',
   'webhook-safety/require-idempotency': 'warn',
   'webhook-safety/bullmq-require-job-id': 'warn',
+  'webhook-safety/timing-safe-signature-compare': 'error',
 };
 const strictRules: Linter.RulesRecord = Object.fromEntries(
   Object.keys(recommendedRules).map((k) => [k, 'error']),
 );
 
 const plugin = {
-  meta: { name: 'eslint-plugin-webhook-safety', version: '0.2.0' },
+  meta: { name: 'eslint-plugin-webhook-safety', version: '0.3.0' },
   rules,
   configs: {} as {
     recommended: Linter.Config & { rules: Linter.RulesRecord };
