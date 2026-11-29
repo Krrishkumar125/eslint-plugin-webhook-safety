@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-11-29)
+
+- New rule `timing-safe-signature-compare` (recommended: error): an HMAC digest compared with `===`, `!==`, `==` or `!=`.
+  `--fix` rewrites it to a length check plus `crypto.timingSafeEqual` and adds the import. The fixed code returns the same
+  result as before for every input, including a missing or repeated header, and a test runs it to prove that. A `digest()`
+  with no encoding returns a Buffer, so that comparison is reported without a fix.
+- `meta.version` now matches the package version (0.2.1 and 0.2.2 reported 0.2.0).
+
 ## 0.2.2 (2026-10-25)
 
 - README: npm weekly downloads badge (docs only, no code changes).
