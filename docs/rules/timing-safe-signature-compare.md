@@ -30,13 +30,11 @@ if (expected !== signature) return res.sendStatus(401);
 
 // after --fix (shown formatted)
 import { createHmac, timingSafeEqual } from 'node:crypto';
-if (
-  !(
-    typeof signature === 'string' &&
-    Buffer.byteLength(expected) === Buffer.byteLength(signature) &&
-    timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
-  )
-)
+if (!(
+  typeof signature === 'string' &&
+  Buffer.byteLength(expected) === Buffer.byteLength(signature) &&
+  timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
+))
   return res.sendStatus(401);
 ```
 

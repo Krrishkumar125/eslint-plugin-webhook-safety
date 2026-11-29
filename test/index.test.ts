@@ -62,8 +62,11 @@ export function verify(secret, body, signature) {
 }
 `;
     const [result] = await eslint.lintText(source);
-    expect(result?.output).toContain('timingSafeEqual(Buffer.from(expected), Buffer.from(signature))');
-    const body = result!.output!.replace(/^import .*\n/, '').replace('export function', 'return function');
+    expect(result?.output).toContain(
+      'timingSafeEqual(Buffer.from(expected), Buffer.from(signature))',
+    );
+    const output = result?.output ?? '';
+    const body = output.replace(/^import .*\n/, '').replace('export function', 'return function');
     const verify = new Function('createHmac', 'timingSafeEqual', 'Buffer', body)(
       nodeCrypto.createHmac,
       nodeCrypto.timingSafeEqual,
@@ -71,7 +74,13 @@ export function verify(secret, body, signature) {
     ) as (s: string, b: string, sig: unknown) => boolean;
     const good = nodeCrypto.createHmac('sha256', 'k').update('{}').digest('hex');
     expect(verify('k', '{}', good)).toBe(true);
-    expect(verify('k', '{}', good.replace(/.$/, (c) => (c === '0' ? '1' : '0')))).toBe(false);
+    expect(
+      verify(
+        'k',
+        '{}',
+        good.replace(/.$/, (c) => (c === '0' ? '1' : '0')),
+      ),
+    ).toBe(false);
     expect(verify('k', '{}', good.slice(1))).toBe(false);
     expect(verify('k', '{}', undefined)).toBe(false);
     expect(verify('k', '{}', [good])).toBe(false);

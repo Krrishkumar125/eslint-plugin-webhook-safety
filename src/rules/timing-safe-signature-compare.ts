@@ -1,6 +1,6 @@
 import type { Rule, Scope } from 'eslint';
 import type * as ESTree from 'estree';
-import { calleeName, docsUrl, type Node } from '../utils.js';
+import { calleeName, docsUrl } from '../utils.js';
 
 const CRYPTO = new Set(['crypto', 'node:crypto']);
 const EQUALITY = new Set(['===', '!==', '==', '!=']);
