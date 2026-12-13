@@ -38,6 +38,15 @@ ruleTester.run('require-raw-body', rule, {
          return this.stripe.webhooks.constructEvent(req.rawBody, sig, this.secret);
        }
      }`,
+    // NestJS handler with both @Req() and @Body(): the signature is checked against req.rawBody,
+    // so the parsed @Body() next to it changes nothing and the handler stays valid
+    `@Controller('webhooks/stripe')
+     class StripeController {
+       @Post()
+       handle(@Req() req: RawBodyRequest<Request>, @Body() payload: unknown, @Headers('stripe-signature') sig: string) {
+         return this.stripe.webhooks.constructEvent(req.rawBody, sig, this.secret);
+       }
+     }`,
     // ordinary Nest JSON controller, no signature verification, @Body() is fine
     `@Controller('users')
      class UsersController {
