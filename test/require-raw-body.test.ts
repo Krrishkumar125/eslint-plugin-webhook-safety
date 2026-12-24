@@ -53,6 +53,30 @@ ruleTester.run('require-raw-body', rule, {
        @Post()
        create(@Body() dto: CreateUserDto) { return this.users.create(dto); }
      }`,
+    // Fastify route reading req.rawBody (e.g. via @fastify/raw-body)
+    `import Fastify from 'fastify';
+     const app = Fastify();
+     app.post('/webhooks/stripe', { config: { rawBody: true } }, (req, reply) => {
+       stripe.webhooks.constructEvent(req.rawBody, req.headers['stripe-signature'], secret);
+     });`,
+    // Fastify custom content-type parser that keeps the raw Buffer
+    `fastify.addContentTypeParser('application/json', { parseAs: 'buffer' }, (req, body, done) => {
+       done(null, body);
+     });
+     fastify.post('/webhooks/stripe', (req, reply) => {
+       stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], secret);
+     });`,
+    // Fastify custom content-type parser that keeps the raw string
+    `fastify.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
+       done(null, body);
+     });
+     fastify.post('/webhooks/stripe', (req, reply) => {
+       stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], secret);
+     });`,
+    // Fastify non-webhook JSON API must stay quiet
+    `import Fastify from 'fastify';
+     const app = Fastify();
+     app.post('/users', (req, reply) => ({ id: req.body.id }));`,
   ],
   invalid: [
     {
@@ -64,6 +88,31 @@ ruleTester.run('require-raw-body', rule, {
                }
              }`,
       errors: [{ messageId: 'nestBody' }],
+    },
+    {
+      code: `import Fastify from 'fastify';
+             const app = Fastify();
+             app.post('/webhooks/stripe', (req, reply) => {
+               stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], secret);
+             });`,
+      errors: [{ messageId: 'fastifyJson', line: 3 }],
+    },
+    {
+      code: `export default async function routes(fastify) {
+               fastify.post('/webhooks/stripe', async (req, reply) => {
+                 stripe.webhooks.constructEvent(req.body, sig, secret);
+               });
+             }`,
+      errors: [{ messageId: 'fastifyJson', line: 2 }],
+    },
+    {
+      code: `app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
+               done(null, JSON.parse(body));
+             });
+             app.post('/webhooks/stripe', (req, reply) => {
+               stripe.webhooks.constructEvent(req.body, sig, secret);
+             });`,
+      errors: [{ messageId: 'fastifyJson', line: 4 }],
     },
     {
       code: `app.post('/webhooks/stripe', express.json(), (req, res) => {

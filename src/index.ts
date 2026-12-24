@@ -25,7 +25,7 @@ const strictRules: Linter.RulesRecord = Object.fromEntries(
 );
 
 const plugin = {
-  meta: { name: 'eslint-plugin-webhook-safety', version: '0.3.0' },
+  meta: { name: 'eslint-plugin-webhook-safety', version: '0.4.0' },
   rules,
   configs: {} as {
     recommended: Linter.Config & { rules: Linter.RulesRecord };
