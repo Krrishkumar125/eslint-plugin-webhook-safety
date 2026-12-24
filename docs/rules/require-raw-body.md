@@ -10,7 +10,7 @@ Require the raw request body for Stripe signature verification.
 `express.json()` (or Next.js `req.json()`) parsed the body first, the bytes are gone and every
 event fails with `No signatures found matching the expected signature for payload`. This is the
 single most common Stripe webhook bug (see the
-[Stripe docs](https://docs.stripe.com/webhooks/signature) and
+[Stripe docs](https://docs.stripe.com/events/manage-webhook-endpoints) and
 [stripe-node#2078](https://github.com/stripe/stripe-node/issues/2078)). Re-serializing with
 `JSON.stringify(req.body)` does not help: key order and whitespace differ.
 
@@ -20,6 +20,8 @@ single most common Stripe webhook bug (see the
 - `app.use(express.json())` registered on the same app **before** such a route, when the route has no `express.raw()`/`express.text()` of its own.
 - `await req.json()` (or Hono's `c.req.json()`) before `constructEvent` in the same function.
 - `constructEvent(JSON.stringify(...), ...)`.
+- NestJS `@Body()` parameters passed directly to `constructEvent`.
+- Fastify routes calling `constructEvent(req.body, ...)` under Fastify's default JSON parser or a JSON-parsing `addContentTypeParser('application/json', ...)`.
 
 The middleware checks only fire when `constructEvent` is given `req.body`. `express.json({ verify })`, which keeps
 the raw bytes (for example on `req.rawBody`), is not reported.
@@ -44,6 +46,13 @@ export async function POST(req) {
 handle(@Body() body: any, @Headers('stripe-signature') sig: string) {
   return this.stripe.webhooks.constructEvent(body, sig, this.secret);
 }
+
+// Fastify parses application/json into an object by default
+import Fastify from 'fastify';
+const app = Fastify();
+app.post('/webhooks/stripe', (req, reply) => {
+  const event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], secret);
+});
 ```
 
 ✅ Correct
@@ -64,6 +73,14 @@ export async function POST(req) {
 handle(@Req() req: RawBodyRequest<Request>, @Headers('stripe-signature') sig: string) {
   return this.stripe.webhooks.constructEvent(req.rawBody, sig, this.secret);
 }
+
+// Fastify: keep raw bytes with @fastify/raw-body or a raw Buffer content-type parser
+fastify.addContentTypeParser('application/json', { parseAs: 'buffer' }, (req, body, done) => {
+  done(null, body);
+});
+fastify.post('/webhooks/stripe', (req, reply) => {
+  const event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], secret);
+});
 ```
 
 ## Suggestions

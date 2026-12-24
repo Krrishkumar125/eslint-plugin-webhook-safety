@@ -193,3 +193,55 @@ export function eventBinding(
   }
   return undefined;
 }
+
+function isJsonContentType(node: Node | undefined): boolean {
+  if (!node) return false;
+  if (literalString(node)?.toLowerCase() === 'application/json') return true;
+  if (node.type === 'ArrayExpression') {
+    return node.elements.some(
+      (el) => !!el && literalString(el as Node)?.toLowerCase() === 'application/json',
+    );
+  }
+  return false;
+}
+
+function isRawParseAsOption(node: Node | undefined): boolean {
+  if (node?.type !== 'ObjectExpression') return false;
+  return node.properties.some(
+    (p) =>
+      p.type === 'Property' &&
+      !p.computed &&
+      p.key.type === 'Identifier' &&
+      p.key.name === 'parseAs' &&
+      (literalString(p.value as Node) === 'buffer' || literalString(p.value as Node) === 'string'),
+  );
+}
+
+function callsJsonParse(node: Node): boolean {
+  let found = false;
+  walk(node, (n) => {
+    if (found) return;
+    const m = memberCall(n);
+    if (m && m[0] === 'JSON' && m[1] === 'parse') found = true;
+  });
+  return found;
+}
+
+/**
+ * Match `owner.addContentTypeParser('application/json', [opts], parser)` in Fastify.
+ * `keepsRaw` is true when `{ parseAs: 'buffer' | 'string' }` is set and the parser does not call `JSON.parse`.
+ */
+export function asFastifyJsonContentTypeParser(
+  node: Node,
+): { owner: string; keepsRaw: boolean } | undefined {
+  const m = memberCall(node);
+  if (!m || m[1] !== 'addContentTypeParser') return undefined;
+  const args = (node as ESTree.CallExpression).arguments as Node[];
+  if (args.length < 2 || !isJsonContentType(args[0])) return undefined;
+  const hasOpts = args.length >= 3;
+  const opts = hasOpts ? args[1] : undefined;
+  const parser = hasOpts ? args[2] : args[1];
+  const keepsRaw =
+    isRawParseAsOption(opts) && !!parser && isFunction(parser) && !callsJsonParse(parser);
+  return { owner: m[0], keepsRaw };
+}

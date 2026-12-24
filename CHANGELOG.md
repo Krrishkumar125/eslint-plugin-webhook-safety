@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-12-24)
+
+- `require-raw-body`: detect NestJS `@Body()` parameters passed directly to `constructEvent` (#2, #3).
+- `require-raw-body`: detect Fastify default JSON parsing and JSON-parsing `addContentTypeParser('application/json', ...)` when `req.body` is passed to `constructEvent`, while allowing `@fastify/raw-body` (`req.rawBody`) and raw `parseAs: 'buffer' | 'string'` content-type parsers (#1).
+- Docs: update redirecting Stripe webhook docs link in `docs/rules/require-raw-body.md`.
+
 ## 0.3.0 (2026-11-29)
 
 - New rule `timing-safe-signature-compare` (recommended: error): an HMAC digest compared with `===`, `!==`, `==` or `!=`.

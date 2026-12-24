@@ -1,6 +1,7 @@
 import type { Rule } from 'eslint';
 import type * as ESTree from 'estree';
 import {
+  asFastifyJsonContentTypeParser,
   asRoute,
   docsUrl,
   enclosingFunction,
@@ -59,18 +60,61 @@ const rule: Rule.RuleModule = {
         'JSON.stringify() of a parsed body is not byte-identical to what Stripe signed. Pass the raw body string or Buffer.',
       nestBody:
         'This @Body() parameter is already parsed by the JSON body parser, so constructEvent cannot verify the signature. Enable `rawBody: true` in NestFactory.create and pass `req.rawBody` instead.',
+      fastifyJson:
+        "Fastify parses application/json into an object before the handler runs, so constructEvent(req.body, ...) will fail. Use @fastify/raw-body and pass req.rawBody, or register addContentTypeParser('application/json', { parseAs: 'buffer' }, ...) to keep the raw bytes.",
       useRaw: "Replace with express.raw({ type: 'application/json' })",
       useText: 'Read the body with .text() instead',
     },
   },
   create(context) {
     const globalParsers: { owner: string; node: ESTree.CallExpression }[] = [];
+    const fastifyFactories = new Set<string>();
+    const fastifyInstances = new Set<string>(['fastify']);
+    const fastifyRawJsonOwners = new Set<string>();
+    const fastifyJsonOwners = new Set<string>();
 
     function handlerVerifies(fn: Node): boolean {
       return findAll(fn, isConstructEvent).length > 0;
     }
 
     return {
+      ImportDeclaration(node) {
+        if (node.source.value !== 'fastify') return;
+        for (const s of node.specifiers) {
+          if (s.type === 'ImportDefaultSpecifier' || s.type === 'ImportSpecifier') {
+            fastifyFactories.add(s.local.name);
+          }
+        }
+      },
+      VariableDeclarator(node) {
+        if (node.id.type !== 'Identifier' || !node.init) return;
+        const init = node.init as Node;
+        // const Fastify = require('fastify')
+        if (
+          init.type === 'CallExpression' &&
+          init.callee.type === 'Identifier' &&
+          init.callee.name === 'require' &&
+          init.arguments[0]?.type === 'Literal' &&
+          init.arguments[0].value === 'fastify'
+        ) {
+          fastifyFactories.add(node.id.name);
+          return;
+        }
+        // const app = Fastify(...) or const app = require('fastify')(...)
+        if (init.type === 'CallExpression') {
+          if (init.callee.type === 'Identifier' && fastifyFactories.has(init.callee.name)) {
+            fastifyInstances.add(node.id.name);
+          } else if (
+            init.callee.type === 'CallExpression' &&
+            init.callee.callee.type === 'Identifier' &&
+            init.callee.callee.name === 'require' &&
+            init.callee.arguments[0]?.type === 'Literal' &&
+            init.callee.arguments[0].value === 'fastify'
+          ) {
+            fastifyInstances.add(node.id.name);
+          }
+        }
+      },
       CallExpression(node) {
         const n = node as Node & ESTree.CallExpression;
         const callee = n.callee;
@@ -87,6 +131,18 @@ const rule: Rule.RuleModule = {
           const pathless = !(first?.type === 'Literal' && first.value !== '/');
           if (pathless && args.some(parsesAway)) {
             globalParsers.push({ owner: callee.object.name, node: n });
+          }
+        }
+
+        const fastifyParser = asFastifyJsonContentTypeParser(n);
+        if (fastifyParser) {
+          fastifyInstances.add(fastifyParser.owner);
+          if (fastifyParser.keepsRaw) {
+            fastifyRawJsonOwners.add(fastifyParser.owner);
+            fastifyJsonOwners.delete(fastifyParser.owner);
+          } else {
+            fastifyJsonOwners.add(fastifyParser.owner);
+            fastifyRawJsonOwners.delete(fastifyParser.owner);
           }
         }
 
@@ -115,6 +171,15 @@ const rule: Rule.RuleModule = {
                 node: n,
                 messageId: 'globalJson',
                 data: { owner: earlier.owner, line: String(earlier.node.loc?.start.line) },
+              });
+            } else if (
+              route.owner &&
+              (fastifyJsonOwners.has(route.owner) ||
+                (fastifyInstances.has(route.owner) && !fastifyRawJsonOwners.has(route.owner)))
+            ) {
+              context.report({
+                node: n,
+                messageId: 'fastifyJson',
               });
             }
           }
